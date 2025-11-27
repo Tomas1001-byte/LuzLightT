@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0066ff">
+<title>Control por Voz - Lámpara Inteligente</title>
+
+<!-- PWA Manifest -->
+<link rel="manifest" href="manifester.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<style>
+body {
+    background: linear-gradient(135deg, #0a0f24, #001f3f, #0066ff);
+    background-size: 400% 400%;
+    animation: moverFondo 10s ease infinite;
+    color: white;
+    font-family: 'Trebuchet MS', Arial;
+    text-align: center;
+    padding: 40px;
+}
+@keyframes moverFondo {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+button {
+    padding: 12px 26px;
+    margin: 10px;
+    font-size: 20px;
+    border-radius: 12px;
+    border: none;
+    background: #00aaff;
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 0 15px #00aaff;
+    transition: 0.2s;
+}
+button:hover {
+    transform: scale(1.07);
+    box-shadow: 0 0 25px #33ccff;
+}
+#panel {
+    margin: 20px auto;
+    width: 360px;
+    background: rgba(0,0,0,0.5);
+    padding: 25px;
+    border-radius: 20px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 0 20px #00ccff55;
+    display:none;
+}
+.item { margin: 20px 0; }
+hr { border: 0; border-bottom: 1px solid #555; }
+h1 { font-size: 40px; text-shadow: 0 0 15px #00c8ff; }
+#comandosActuales {
+    background: rgba(0,200,255,0.1);
+    padding: 15px;
+    border-radius: 10px;
+    margin: 20px auto;
+    max-width: 500px;
+    border: 2px solid #00aaff;
+}
+</style>
+
+</head>
+<body>
+
+<h1>🎤 Control por Voz</h1>
+<p>Decí EXACTAMENTE uno de estos comandos:</p>
+
+<div id="comandosActuales">
+    <p style="font-size:18px; margin:5px;">🔴 ALTA: "<span id="cmdAlta" style="color:#0ff; font-weight:bold;">alta</span>"</p>
+    <p style="font-size:18px; margin:5px;">🟡 BAJA: "<span id="cmdBaja" style="color:#0ff; font-weight:bold;">baja</span>"</p>
+    <p style="font-size:18px; margin:5px;">⚫ APAGAR: "<span id="cmdApagar" style="color:#0ff; font-weight:bold;">apagar</span>"</p>
+</div>
+
+<div style="margin: 20px 0;">
+    <button onclick="escuchar()">🎤 Hablar</button>
+    <button onclick="mostrarPanel()">⚙️ Configurar comandos</button>
+</div>
+
+<div style="margin: 20px 0;">
+    <button onclick="mostrarRecomendaciones()" style="background:#ff9500; display:block; margin:10px auto;">💡 RECOMENDACIONES</button>
+    <button onclick="modoDebug()" style="background:#9500ff; display:block; margin:10px auto;">🔍 MODO PRUEBA</button>
+    <button onclick="resetearComandos()" style="background:#ff3333; display:block; margin:10px auto;">🔄 RESETEAR</button>
+</div>
+
+<p id="log" style="margin-top:20px; font-size:22px; color:#0f0; font-weight:bold;"></p>
+
+<!-- PANEL CONFIGURAR -->
+<div id="panel">
+    <button onclick="cerrarPanel()">Cerrar</button>
+    <h2>Configurar Comandos</h2>
+    <div id="lista"></div>
+</div>
+
+<!-- PANEL RECOMENDACIONES -->
+<div id="panelRecomendaciones" style="display:none; margin: 20px auto; width: 500px; background: rgba(0,0,0,0.7); padding: 30px; border-radius: 20px; backdrop-filter: blur(8px); box-shadow: 0 0 30px #ff950055; border: 2px solid #ff9500;">
+    <button onclick="cerrarRecomendaciones()">Cerrar</button>
+    <h2 style="color:#ff9500;">💡 RECOMENDACIONES IMPORTANTES</h2>
+    
+    <div style="text-align:left; margin-top:20px; line-height:1.8;">
+        <div style="background: rgba(255,149,0,0.2); padding: 15px; border-radius: 10px; margin: 15px 0; border-left: 4px solid #ff9500;">
+            <h3 style="margin:0 0 10px 0; color:#ffb84d;">⚠️ Evitar palabras con tonadas similares</h3>
+            <p style="margin:5px 0;">El micrófono puede confundir palabras que suenan parecido.</p>
+            <p style="color:#ff6b6b; font-weight:bold;">❌ NO usar: "alto" y "salto", "caja" y "baja", "masa" y "casa"</p>
+            <p style="color:#51cf66; font-weight:bold;">✅ SÍ usar: "encender", "apagar", "subir", "bajar"</p>
+        </div>
+
+        <div style="background: rgba(255,149,0,0.2); padding: 15px; border-radius: 10px; margin: 15px 0; border-left: 4px solid #ff9500;">
+            <h3 style="margin:0 0 10px 0; color:#ffb84d;">🔢 Evitar números como comandos</h3>
+            <p style="margin:5px 0;">Los números cortos tienen baja precisión de reconocimiento.</p>
+            <p style="color:#ff6b6b; font-weight:bold;">❌ NO usar: "uno", "dos", "tres", "cero"</p>
+            <p style="color:#51cf66; font-weight:bold;">✅ SÍ usar: "mínimo", "medio", "máximo", "apagado"</p>
+        </div>
+
+        <div style="background: rgba(255,149,0,0.2); padding: 15px; border-radius: 10px; margin: 15px 0; border-left: 4px solid #ff9500;">
+            <h3 style="margin:0 0 10px 0; color:#ffb84d;">✨ Consejos generales</h3>
+            <ul style="margin:10px 0; padding-left:20px;">
+                <li>Usar palabras de <b>2 o más sílabas</b></li>
+                <li>Hablar <b>claro y despacio</b> al configurar</li>
+                <li>Elegir comandos <b>diferentes</b> entre sí</li>
+                <li>Probar en ambiente <b>silencioso</b></li>
+            </ul>
+        </div>
+
+        <div style="background: rgba(81,207,102,0.2); padding: 15px; border-radius: 10px; margin: 15px 0; border-left: 4px solid #51cf66;">
+            <h3 style="margin:0 0 10px 0; color:#51cf66;">🎯 Ejemplos de buenos comandos:</h3>
+            <p style="margin:5px 0;"><b>✅ "encender"</b> - <b>"apagar"</b> - <b>"brillo alto"</b></p>
+            <p style="margin:5px 0;"><b>✅ "prender"</b> - <b>"cerrar"</b> - <b>"intensidad baja"</b></p>
+            <p style="margin:5px 0;"><b>✅ "activar"</b> - <b>"desactivar"</b> - <b>"lámpara"</b></p>
+        </div>
+    </div>
+</div>
+
+<script>
+// -----------------------------------------------------------
+// CONFIGURACIÓN PRINCIPAL
+// -----------------------------------------------------------
+const ESP32_IP = "http://192.168.100.222";
+
+// Limpiar datos viejos
+const viejo = localStorage.getItem("cmd");
+if (viejo) {
+    try {
+        const parsed = JSON.parse(viejo);
+        if (parsed && parsed.encender) {
+            localStorage.removeItem("cmd");
+        }
+    } catch(e) {}
+}
+
+// Cargar comandos o defaults
+let comandos = {};
+try {
+    comandos = JSON.parse(localStorage.getItem("cmd")) || {
+        alta: "alta",
+        baja: "baja",
+        apagar: "apagar"
+    };
+} catch(e) {
+    comandos = {
+        alta: "alta",
+        baja: "baja",
+        apagar: "apagar"
+    };
+}
+
+// Actualizar display de comandos
+function actualizarDisplay() {
+    document.getElementById("cmdAlta").innerText = comandos.alta;
+    document.getElementById("cmdBaja").innerText = comandos.baja;
+    document.getElementById("cmdApagar").innerText = comandos.apagar;
+}
+actualizarDisplay();
+
+// Guardar en storage
+function guardar() {
+    localStorage.setItem("cmd", JSON.stringify(comandos));
+    actualizarDisplay();
+}
+
+// -----------------------------------------------------------
+// ENVIAR AL ESP32
+// -----------------------------------------------------------
+function enviar(ruta) {
+    fetch(`${ESP32_IP}/${ruta}`).catch(e => console.log("Error:", e));
+}
+
+// -----------------------------------------------------------
+// NORMALIZAR TEXTO + CONVERSIÓN DE NÚMEROS
+// -----------------------------------------------------------
+function normalizar(texto) {
+    let norm = texto.toLowerCase()
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^\wáéíóúñ\s]/g, "")
+        .trim();
+    
+    // Convertir variaciones de números a forma estándar
+    const numeros = {
+        'cero': 'cero', '0': 'cero',
+        'uno': 'uno', '1': 'uno', 'un': 'uno',
+        'dos': 'dos', '2': 'dos',
+        'tres': 'tres', '3': 'tres',
+        'cuatro': 'cuatro', '4': 'cuatro',
+        'cinco': 'cinco', '5': 'cinco',
+        'seis': 'seis', '6': 'seis',
+        'siete': 'siete', '7': 'siete',
+        'ocho': 'ocho', '8': 'ocho',
+        'nueve': 'nueve', '9': 'nueve',
+        'diez': 'diez', '10': 'diez'
+    };
+    
+    // Reemplazar números si están solos o son la palabra principal
+    const palabras = norm.split(" ");
+    const palabrasConvertidas = palabras.map(p => numeros[p] || p);
+    return palabrasConvertidas.join(" ");
+}
+
+// Modo debug para probar qué capta el micrófono
+let debugMode = false;
+function modoDebug() {
+    debugMode = !debugMode;
+    if (debugMode) {
+        log.innerText = "🔍 MODO PRUEBA ACTIVADO\nAhora cuando hables verás EXACTAMENTE qué capta el micrófono";
+        log.style.color = "#9500ff";
+    } else {
+        log.innerText = "Modo prueba desactivado";
+        log.style.color = "#00ff00";
+    }
+}
+
+// Resetear comandos a valores por defecto
+function resetearComandos() {
+    if (confirm("¿Estás seguro? Esto borrará todos tus comandos personalizados y volverá a: alta, baja, apagar")) {
+        localStorage.removeItem("cmd");
+        comandos = {
+            alta: "alta",
+            baja: "baja",
+            apagar: "apagar"
+        };
+        guardar();
+        log.innerText = "✅ Comandos reseteados a valores por defecto";
+        log.style.color = "#00ff00";
+        console.log("Comandos reseteados:", comandos);
+    }
+}
+
+// -----------------------------------------------------------
+// SIMILITUD FONÉTICA (para detectar palabras parecidas)
+// -----------------------------------------------------------
+function sonidoSimilar(palabra1, palabra2) {
+    // Si las palabras son muy cortas y difieren en 1 letra, son similares
+    if (palabra1.length <= 4 && palabra2.length <= 4) {
+        let diferencias = 0;
+        const maxLen = Math.max(palabra1.length, palabra2.length);
+        for (let i = 0; i < maxLen; i++) {
+            if (palabra1[i] !== palabra2[i]) diferencias++;
+        }
+        return diferencias <= 1;
+    }
+    return false;
+}
+
+// -----------------------------------------------------------
+// RECONOCIMIENTO DE VOZ
+// -----------------------------------------------------------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = new SR();
+
+rec.lang = "es-AR";
+rec.continuous = false;
+rec.interimResults = false;
+
+let escuchando = false;
+
+function escuchar() {
+    cerrarTodosPaneles();
+    if (escuchando) return;
+    escuchando = true;
+    log.innerText = "🎤 Escuchando...";
+    log.style.color = "#ffaa00";
+    try {
+        rec.start();
+    } catch(e) {
+        escuchando = false;
+        log.innerText = "⏳ Esperá un momento...";
+        log.style.color = "#ff0000";
+    }
+}
+
+rec.onresult = (event) => {
+    escuchando = false;
+    const textoOriginal = event.results[0][0].transcript.trim();
+    const textoNorm = normalizar(textoOriginal);
+    
+    // Normalizar comandos guardados
+    const altaNorm = normalizar(comandos.alta);
+    const bajaNorm = normalizar(comandos.baja);
+    const apagarNorm = normalizar(comandos.apagar);
+
+    console.log("=== DEBUG ===");
+    console.log("Dijiste:", textoOriginal, "->", textoNorm);
+    console.log("Comandos:", {alta: altaNorm, baja: bajaNorm, apagar: apagarNorm});
+
+    let encontrado = false;
+    let accionEjecutada = "";
+
+    // Dividir en palabras
+    const palabras = textoNorm.split(" ");
+    
+    // MÉTODO 1: Buscar coincidencia EXACTA palabra por palabra
+    for (let palabra of palabras) {
+        if (!palabra) continue;
+        
+        if (palabra === altaNorm) {
+            enviar("alta");
+            accionEjecutada = "ALTA";
+            encontrado = true;
+            break;
+        } 
+        else if (palabra === bajaNorm) {
+            enviar("baja");
+            accionEjecutada = "BAJA";
+            encontrado = true;
+            break;
+        } 
+        else if (palabra === apagarNorm) {
+            enviar("apagar");
+            accionEjecutada = "APAGAR";
+            encontrado = true;
+            break;
+        }
+    }
+    
+    // MÉTODO 2: Buscar coincidencia en texto completo
+    if (!encontrado) {
+        if (textoNorm === altaNorm) {
+            enviar("alta");
+            accionEjecutada = "ALTA";
+            encontrado = true;
+        } 
+        else if (textoNorm === bajaNorm) {
+            enviar("baja");
+            accionEjecutada = "BAJA";
+            encontrado = true;
+        } 
+        else if (textoNorm === apagarNorm) {
+            enviar("apagar");
+            accionEjecutada = "APAGAR";
+            encontrado = true;
+        }
+    }
+
+    // MÉTODO 3: Búsqueda flexible para números (solo si comando es número)
+    if (!encontrado) {
+        const esNumero = /^(cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)$/;
+        
+        if (esNumero.test(altaNorm)) {
+            // Buscar si alguna palabra contiene el número
+            for (let palabra of palabras) {
+                if (palabra.includes(altaNorm) || altaNorm.includes(palabra)) {
+                    enviar("alta");
+                    accionEjecutada = "ALTA";
+                    encontrado = true;
+                    break;
+                }
+            }
+        }
+        
+        if (!encontrado && esNumero.test(bajaNorm)) {
+            for (let palabra of palabras) {
+                if (palabra.includes(bajaNorm) || bajaNorm.includes(palabra)) {
+                    enviar("baja");
+                    accionEjecutada = "BAJA";
+                    encontrado = true;
+                    break;
+                }
+            }
+        }
+        
+        if (!encontrado && esNumero.test(apagarNorm)) {
+            for (let palabra of palabras) {
+                if (palabra.includes(apagarNorm) || apagarNorm.includes(palabra)) {
+                    enviar("apagar");
+                    accionEjecutada = "APAGAR";
+                    encontrado = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    // Mostrar resultado con info detallada si está en MODO PRUEBA
+    if (debugMode) {
+        if (encontrado) {
+            log.innerHTML = `🔍 MODO PRUEBA<br><br>
+                <span style="color:#00ff00; font-size:24px;">✅ ${accionEjecutada} ACTIVADO</span><br><br>
+                <b>Captó el micro:</b> "${textoOriginal}"<br>
+                <b>Normalizado:</b> "${textoNorm}"<br><br>
+                <b>Tus comandos:</b><br>
+                ALTA: "${comandos.alta}" → "${altaNorm}"<br>
+                BAJA: "${comandos.baja}" → "${bajaNorm}"<br>
+                APAGAR: "${comandos.apagar}" → "${apagarNorm}"<br><br>
+                <small style="color:#0f0;">✅ ¡El comando funciona correctamente!</small>`;
+        } else {
+            log.innerHTML = `🔍 MODO PRUEBA<br><br>
+                <span style="color:#ff5555; font-size:24px;">❌ NO RECONOCIDO</span><br><br>
+                <b>Captó el micro:</b> "${textoOriginal}"<br>
+                <b>Normalizado:</b> "${textoNorm}"<br><br>
+                <b>Tus comandos:</b><br>
+                ALTA: "${comandos.alta}" → "${altaNorm}"<br>
+                BAJA: "${comandos.baja}" → "${bajaNorm}"<br>
+                APAGAR: "${comandos.apagar}" → "${apagarNorm}"<br><br>
+                <small style="color:#ff5555;">❌ El micrófono no captó ningún comando válido.</small>`;
+        }
+        log.style.color = "#9500ff";
+    } else {
+        // Modo normal
+        if (encontrado) {
+            log.innerText = `✅ ${accionEjecutada} activado\nDijiste: "${textoOriginal}"`;
+            log.style.color = "#00ff00";
+        } else {
+            log.innerText = `❌ No reconocido: "${textoOriginal}"\n\nDecí exactamente: "${comandos.alta}", "${comandos.baja}" o "${comandos.apagar}"`;
+            log.style.color = "#ff5555";
+        }
+    }
+};
+
+rec.onerror = (e) => {
+    escuchando = false;
+    console.log("Error:", e);
+    log.innerText = "❌ Error en micrófono";
+    log.style.color = "#ff0000";
+};
+
+rec.onend = () => { 
+    escuchando = false; 
+};
+
+// -----------------------------------------------------------
+// PANEL COMANDOS
+// -----------------------------------------------------------
+function cerrarTodosPaneles() {
+    document.getElementById("panel").style.display = "none";
+    document.getElementById("panelRecomendaciones").style.display = "none";
+}
+
+function mostrarPanel() {
+    cerrarTodosPaneles();
+    document.getElementById("panel").style.display = "block";
+    actualizarLista();
+}
+
+function cerrarPanel() {
+    document.getElementById("panel").style.display = "none";
+}
+
+function mostrarRecomendaciones() {
+    cerrarTodosPaneles();
+    document.getElementById("panelRecomendaciones").style.display = "block";
+}
+
+function cerrarRecomendaciones() {
+    document.getElementById("panelRecomendaciones").style.display = "none";
+}
+
+function actualizarLista() {
+    let html = "";
+    for (let accion in comandos) {
+        html += `
+            <div class="item">
+                <p><b>${accion.toUpperCase()}</b> → "<span style="color:#0ff">${comandos[accion]}</span>"</p>
+                <button onclick="cambiar('${accion}')">Cambiar comando</button>
+            </div>
+            <hr>
+        `;
+    }
+    document.getElementById("lista").innerHTML = html;
+}
+
+// -----------------------------------------------------------
+// CAMBIAR COMANDOS + VALIDACIÓN MEJORADA
+// -----------------------------------------------------------
+function cambiar(accion) {
+    log.innerText = "🎤 Decí CLARO el nuevo comando para: " + accion.toUpperCase();
+    log.style.color = "#ffaa00";
+
+    const recog = new SR();
+    recog.lang = "es-AR";
+    recog.continuous = false;
+    recog.interimResults = false;
+    
+    try {
+        recog.start();
+    } catch(e) {
+        log.innerText = "Esperá un momento e intentá de nuevo";
+        log.style.color = "#ff0000";
+        return;
+    }
+
+    recog.onresult = (event) => {
+        const nuevo = event.results[0][0].transcript.trim();
+        const nuevoNorm = normalizar(nuevo);
+
+        console.log("=== CAMBIAR COMANDO ===");
+        console.log("Nuevo comando para", accion, ":", nuevo, "->", nuevoNorm);
+        console.log("Comandos actuales:", comandos);
+
+        // BLOQUEAR DUPLICADOS
+        for (let a in comandos) {
+            if (a !== accion && normalizar(comandos[a]) === nuevoNorm) {
+                log.innerText = `❌ "${nuevo}" ya está usado en ${a.toUpperCase()}`;
+                log.style.color = "#ff5555";
+                return;
+            }
+        }
+
+        // ADVERTIR si es muy similar a otro comando
+        let advertencia = false;
+        for (let a in comandos) {
+            if (a !== accion && sonidoSimilar(nuevoNorm, normalizar(comandos[a]))) {
+                log.innerText = `⚠️ "${nuevo}" suena similar a "${comandos[a]}" (puede confundirse)`;
+                log.style.color = "#ffaa00";
+                advertencia = true;
+            }
+        }
+
+        // Guardar comando
+        comandos[accion] = nuevo;
+        guardar();
+        actualizarLista();
+        
+        if (!advertencia) {
+            log.innerText = `✅ Nuevo comando para ${accion.toUpperCase()}: "${nuevo}"`;
+            log.style.color = "#00ff00";
+        }
+        
+        console.log("Comandos después de guardar:", comandos);
+    };
+    
+    recog.onerror = () => {
+        log.innerText = "❌ Error al capturar comando";
+        log.style.color = "#ff0000";
+    };
+}
+
+// -----------------------------------------------------------
+// REGISTRAR SERVICE WORKER (para PWA)
+// -----------------------------------------------------------
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('service-worker.js')
+            .then(() => console.log('✅ PWA lista'))
+            .catch(err => console.log('Service Worker:', err));
+    });
+}
+</script>
+
+</body>
+</html>
